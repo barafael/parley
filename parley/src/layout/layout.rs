@@ -175,14 +175,28 @@ impl<B: Brush> Layout<B> {
     ///
     /// # Panics
     ///
-    /// Panics if `index` is out of bounds, or if `edit` changes [`InlineBox::index`].
+    /// Panics if `index` is out of bounds, or if `edit` changes [`InlineBox::index`],
+    /// [`InlineBox::break_before`] or [`InlineBox::break_after`]. Those take part in text analysis,
+    /// so changing them requires building the layout again.
     pub fn edit_inline_box(&mut self, index: usize, edit: impl FnOnce(&mut InlineBox)) {
         let layout_box = &mut self.data.inline_boxes[index];
-        let text_index = layout_box.inline_box.index;
+        let InlineBox {
+            index: text_index,
+            break_before,
+            break_after,
+            ..
+        } = layout_box.inline_box;
         edit(&mut layout_box.inline_box);
         assert!(
             layout_box.inline_box.index == text_index,
             "an inline box's index is not allowed to change"
+        );
+        assert!(
+            (
+                layout_box.inline_box.break_before,
+                layout_box.inline_box.break_after
+            ) == (break_before, break_after),
+            "an inline box's break conditions are not allowed to change"
         );
         self.data.place_inline_object(index);
     }

@@ -14,6 +14,8 @@ fn inline_box(index: usize) -> InlineBox {
         height: 10.,
         baseline: None,
         vertical_align: VerticalAlign::BASELINE,
+        break_before: Some(true),
+        break_after: Some(true),
     }
 }
 
@@ -63,4 +65,88 @@ fn inline_object_in_bidi_text() {
         env.with_name(case)
             .render_and_check_snapshot(&layout, None, &geometry);
     }
+}
+
+/// The text of each line of `layout`, broken at every opportunity.
+fn line_texts(layout: &mut Layout<ColorBrush>, text: &str) -> Vec<String> {
+    layout.break_all_lines(Some(0.));
+    layout
+        .lines()
+        .map(|line| text[line.text_range()].into())
+        .collect()
+}
+
+/// The text of each line of `text` with a box at each U+FFFC, broken at every opportunity.
+fn line_texts_with(
+    env: &mut TestEnv,
+    text: &str,
+    break_before: Option<bool>,
+    break_after: Option<bool>,
+) -> Vec<String> {
+    let mut builder = env.ranged_builder(text);
+    for (index, _) in text.match_indices('\u{FFFC}') {
+        builder.push_inline_box(InlineBox {
+            break_before,
+            break_after,
+            ..inline_box(index)
+        });
+    }
+    line_texts(&mut builder.build(text), text)
+}
+
+#[test]
+fn inline_box_break_conditions() {
+    let mut env = TestEnv::new(test_name!(), None);
+    let text = "ab\u{FFFC}cd";
+    let mut lines = |before, after| line_texts_with(&mut env, text, before, after);
+    assert_eq!(lines(Some(true), Some(true)), ["ab", "\u{FFFC}", "cd"]);
+    assert_eq!(lines(Some(false), Some(true)), ["ab\u{FFFC}", "cd"]);
+    assert_eq!(lines(Some(true), Some(false)), ["ab", "\u{FFFC}cd"]);
+    assert_eq!(lines(Some(false), Some(false)), ["ab\u{FFFC}cd"]);
+}
+
+/// Without a break condition, an inline box follows UAX #14 LB20, so the text around it can
+/// still suppress a break.
+#[test]
+fn inline_box_without_break_conditions_follows_the_text() {
+    let mut env = TestEnv::new(test_name!(), None);
+    let mut lines = |text, after| line_texts_with(&mut env, text, None, after);
+    assert_eq!(lines("ab\u{FFFC}cd", None), ["ab", "\u{FFFC}", "cd"]);
+    // UAX #14 LB13: no break before a full stop.
+    assert_eq!(lines("ab\u{FFFC}.", None), ["ab", "\u{FFFC}."]);
+    assert_eq!(lines("ab\u{FFFC}.", Some(true)), ["ab", "\u{FFFC}", "."]);
+}
+
+/// Between two adjacent inline boxes, suppressing the break wins.
+#[test]
+fn adjacent_inline_boxes_break_only_if_both_allow_it() {
+    let mut env = TestEnv::new(test_name!(), None);
+    let text = "\u{FFFC}\u{FFFC}";
+    let mut lines = |first_after, second_before| {
+        let mut builder = env.ranged_builder(text);
+        builder.push_inline_box(InlineBox {
+            break_after: first_after,
+            ..inline_box(0)
+        });
+        builder.push_inline_box(InlineBox {
+            id: 1,
+            break_before: second_before,
+            ..inline_box(3)
+        });
+        line_texts(&mut builder.build(text), text)
+    };
+    assert_eq!(lines(Some(true), Some(true)), ["\u{FFFC}", "\u{FFFC}"]);
+    assert_eq!(lines(Some(true), Some(false)), [text]);
+    assert_eq!(lines(Some(false), Some(true)), [text]);
+}
+
+#[test]
+#[should_panic(expected = "break conditions are not allowed to change")]
+fn inline_box_break_conditions_cannot_be_edited() {
+    let mut env = TestEnv::new(test_name!(), None);
+    let text = "ab\u{FFFC}cd";
+    let mut builder = env.ranged_builder(text);
+    builder.push_inline_box(inline_box(2));
+    let mut layout = builder.build(text);
+    layout.edit_inline_box(0, |inline_box| inline_box.break_before = Some(false));
 }

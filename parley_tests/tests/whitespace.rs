@@ -397,6 +397,8 @@ fn break_spaces_inline_boxes_and_rtl() {
                     height: 10.,
                     baseline: None,
                     vertical_align: VerticalAlign::BASELINE,
+                    break_before: Some(true),
+                    break_after: Some(true),
                 });
             } else {
                 builder.push_floated_box(FloatedBox { id: 0, index: 2 });

@@ -180,6 +180,8 @@ fn inline_boxes_after_newline_max_content_width() {
             height: 30.0,
             baseline: None,
             vertical_align: VerticalAlign::BASELINE,
+            break_before: Some(true),
+            break_after: Some(true),
         });
     }
     let mut layout = builder.build(text);
@@ -213,6 +215,8 @@ fn no_break_after_inline_box_with_nowrap() {
             height: 10.0,
             baseline: None,
             vertical_align: VerticalAlign::BASELINE,
+            break_before: Some(true),
+            break_after: Some(true),
         });
         let mut layout = builder.build(text);
         layout.break_all_lines(Some(0.0));

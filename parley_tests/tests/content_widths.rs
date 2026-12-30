@@ -219,6 +219,8 @@ fn inbox_content_width() {
             height: 10.0,
             baseline: None,
             vertical_align: VerticalAlign::BASELINE,
+            break_before: Some(true),
+            break_after: Some(true),
         });
         let mut layout = builder.build(text);
         let ContentWidths {
@@ -240,6 +242,8 @@ fn inbox_content_width() {
             height: 10.0,
             baseline: None,
             vertical_align: VerticalAlign::BASELINE,
+            break_before: Some(true),
+            break_after: Some(true),
         });
         let mut layout = builder.build(text);
         let ContentWidths {
@@ -275,6 +279,8 @@ fn content_widths_max_floored_by_min() {
             height: 10.0,
             baseline: None,
             vertical_align: VerticalAlign::BASELINE,
+            break_before: Some(true),
+            break_after: Some(true),
         });
     }
     let layout = builder.build(text);
@@ -505,6 +511,8 @@ fn content_widths_text_indent_inline_box() {
         height: 10.0,
         baseline: None,
         vertical_align: VerticalAlign::BASELINE,
+        break_before: Some(true),
+        break_after: Some(true),
     });
     builder.push_floated_box(FloatedBox { id: 1, index: 3 });
     let mut layout = builder.build(text);

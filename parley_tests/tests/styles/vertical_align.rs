@@ -110,6 +110,8 @@ fn vertical_align_inline_boxes() {
             height: 12.,
             baseline: None,
             vertical_align: align,
+            break_before: Some(true),
+            break_after: Some(true),
         });
         builder.push_text("Hx");
         builder.pop_style_span();

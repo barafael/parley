@@ -98,6 +98,8 @@ fn main() {
             height: 50.0,
             baseline: None,
             vertical_align: VerticalAlign::BASELINE,
+            break_before: Some(true),
+            break_after: Some(true),
         });
 
         builder.push_text(&text[40..50]);
@@ -109,6 +111,8 @@ fn main() {
             height: 30.0,
             baseline: None,
             vertical_align: VerticalAlign::BASELINE,
+            break_before: Some(true),
+            break_after: Some(true),
         });
 
         builder.push_text(&text[50..141]);
@@ -168,6 +172,8 @@ fn main() {
             height: 50.0,
             baseline: None,
             vertical_align: VerticalAlign::BASELINE,
+            break_before: Some(true),
+            break_after: Some(true),
         });
         builder.push_inline_box(InlineBox {
             id: 1,
@@ -176,6 +182,8 @@ fn main() {
             height: 30.0,
             baseline: None,
             vertical_align: VerticalAlign::BASELINE,
+            break_before: Some(true),
+            break_after: Some(true),
         });
 
         // Build the builder into a Layout

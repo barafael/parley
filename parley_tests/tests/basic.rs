@@ -84,6 +84,8 @@ fn placing_inboxes() {
             height: 10.0,
             baseline: None,
             vertical_align: VerticalAlign::BASELINE,
+            break_before: Some(true),
+            break_after: Some(true),
         });
         let mut layout = builder.build(&text);
         layout.break_all_lines(None);
@@ -105,6 +107,8 @@ fn only_inboxes_wrap() {
             height: 10.0,
             baseline: None,
             vertical_align: VerticalAlign::BASELINE,
+            break_before: Some(true),
+            break_after: Some(true),
         });
     }
     let mut layout = builder.build(&text);
@@ -128,6 +132,8 @@ fn full_width_inbox() {
             height: 10.0,
             baseline: None,
             vertical_align: VerticalAlign::BASELINE,
+            break_before: Some(true),
+            break_after: Some(true),
         });
         builder.push_inline_box(InlineBox {
             id: 1,
@@ -136,6 +142,8 @@ fn full_width_inbox() {
             height: 10.0,
             baseline: None,
             vertical_align: VerticalAlign::BASELINE,
+            break_before: Some(true),
+            break_after: Some(true),
         });
         builder.push_inline_box(InlineBox {
             id: 2,
@@ -144,6 +152,8 @@ fn full_width_inbox() {
             height: 10.0,
             baseline: None,
             vertical_align: VerticalAlign::BASELINE,
+            break_before: Some(true),
+            break_after: Some(true),
         });
         let mut layout = builder.build(text);
         layout.break_all_lines(Some(100.));
@@ -163,6 +173,8 @@ fn inbox_separated_by_whitespace() {
         height: 10.0,
         baseline: None,
         vertical_align: VerticalAlign::BASELINE,
+        break_before: Some(true),
+        break_after: Some(true),
     });
     builder.push_text(" ");
     builder.push_inline_box(InlineBox {
@@ -172,6 +184,8 @@ fn inbox_separated_by_whitespace() {
         height: 10.0,
         baseline: None,
         vertical_align: VerticalAlign::BASELINE,
+        break_before: Some(true),
+        break_after: Some(true),
     });
     builder.push_text(" ");
     builder.push_inline_box(InlineBox {
@@ -181,6 +195,8 @@ fn inbox_separated_by_whitespace() {
         height: 10.0,
         baseline: None,
         vertical_align: VerticalAlign::BASELINE,
+        break_before: Some(true),
+        break_after: Some(true),
     });
     builder.push_text(" ");
     builder.push_inline_box(InlineBox {
@@ -190,6 +206,8 @@ fn inbox_separated_by_whitespace() {
         height: 10.0,
         baseline: None,
         vertical_align: VerticalAlign::BASELINE,
+        break_before: Some(true),
+        break_after: Some(true),
     });
     let (mut layout, _text) = builder.build();
     layout.break_all_lines(Some(100.));
@@ -218,6 +236,8 @@ fn inbox_with_baseline() {
             height: 30.0,
             baseline: Some(baseline),
             vertical_align: VerticalAlign::BASELINE,
+            break_before: Some(true),
+            break_after: Some(true),
         });
         let mut layout = builder.build(text);
         layout.break_all_lines(None);
@@ -241,6 +261,8 @@ fn inboxes_with_matching_baselines() {
         height: 15.0,
         baseline: Some(10.0),
         vertical_align: VerticalAlign::BASELINE,
+        break_before: Some(true),
+        break_after: Some(true),
     });
     builder.push_inline_box(InlineBox {
         id: 1,
@@ -249,6 +271,8 @@ fn inboxes_with_matching_baselines() {
         height: 40.0,
         baseline: Some(10.0),
         vertical_align: VerticalAlign::BASELINE,
+        break_before: Some(true),
+        break_after: Some(true),
     });
     let mut layout = builder.build(text);
     layout.break_all_lines(None);
@@ -277,6 +301,8 @@ fn inboxes_with_large_ascent_and_descent() {
         height: 40.0,
         baseline: Some(38.0),
         vertical_align: VerticalAlign::BASELINE,
+        break_before: Some(true),
+        break_after: Some(true),
     });
     // Large descent: the baseline is near the top of the box, so most of it is below the baseline.
     builder.push_inline_box(InlineBox {
@@ -286,6 +312,8 @@ fn inboxes_with_large_ascent_and_descent() {
         height: 40.0,
         baseline: Some(2.0),
         vertical_align: VerticalAlign::BASELINE,
+        break_before: Some(true),
+        break_after: Some(true),
     });
     let mut layout = builder.build(text);
     layout.break_all_lines(None);
@@ -316,6 +344,8 @@ fn inbox_below_baseline_keeps_grid() {
         height: 15.0,
         baseline: Some(0.0),
         vertical_align: VerticalAlign::BASELINE,
+        break_before: Some(true),
+        break_after: Some(true),
     });
     let mut layout = builder.build(text);
     layout.break_all_lines(None);
@@ -450,6 +480,8 @@ fn collapsible_whitespace_crosses_spans_and_inline_boxes() {
         height: 10.,
         baseline: None,
         vertical_align: VerticalAlign::BASELINE,
+        break_before: Some(true),
+        break_after: Some(true),
     };
 
     // Trailing whitespace of a span collapses with the content following the span.
@@ -597,6 +629,8 @@ fn inline_box_index() {
                 height: 10.,
                 baseline: None,
                 vertical_align: VerticalAlign::BASELINE,
+                break_before: Some(true),
+                break_after: Some(true),
             });
         } else {
             builder.push_floated_box(FloatedBox {

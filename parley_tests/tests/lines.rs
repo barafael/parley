@@ -149,6 +149,8 @@ fn build_layout<A: Into<Option<f32>>>(
         height: 5.0,
         baseline: None,
         vertical_align: VerticalAlign::BASELINE,
+        break_before: Some(true),
+        break_after: Some(true),
     });
     builder.push_inline_box(InlineBox {
         id: 1,
@@ -157,6 +159,8 @@ fn build_layout<A: Into<Option<f32>>>(
         height: 3.0,
         baseline: None,
         vertical_align: VerticalAlign::BASELINE,
+        break_before: Some(true),
+        break_after: Some(true),
     });
 
     let mut layout = builder.build(&text);
@@ -535,6 +539,8 @@ fn lines_negative_leading_inline_box_grows_line_box() {
         height: box_height,
         baseline: None,
         vertical_align: VerticalAlign::BASELINE,
+        break_before: Some(true),
+        break_after: Some(true),
     });
     let mut layout: Layout<ColorBrush> = builder.build(text);
     layout.break_all_lines(None);

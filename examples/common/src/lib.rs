@@ -209,6 +209,8 @@ pub fn build_rich_layout(
         height: 50.0,
         baseline: None,
         vertical_align: VerticalAlign::BASELINE,
+        break_before: Some(true),
+        break_after: Some(true),
     });
 
     let mut layout = builder.build(&config.text);

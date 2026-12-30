@@ -106,6 +106,8 @@ fn break_by_length_with_inline_box() {
         height: 10.0,
         baseline: None,
         vertical_align: VerticalAlign::BASELINE,
+        break_before: Some(true),
+        break_after: Some(true),
     });
     let mut layout = builder.build(text);
 
@@ -134,6 +136,8 @@ fn break_by_length_multiple_inline_boxes() {
             height: 10.0,
             baseline: None,
             vertical_align: VerticalAlign::BASELINE,
+            break_before: Some(true),
+            break_after: Some(true),
         });
     }
     let mut layout = builder.build(text);

@@ -52,7 +52,7 @@
 //!
 //! // Add a box to be laid out inline with the text, in place of the U+FFFC OBJECT REPLACEMENT
 //! // CHARACTER
-//! builder.push_inline_box(InlineBox { id: 0, index: 5, width: 50.0, height: 50.0, baseline: None, vertical_align: VerticalAlign::BASELINE });
+//! builder.push_inline_box(InlineBox { id: 0, index: 5, width: 50.0, height: 50.0, baseline: None, vertical_align: VerticalAlign::BASELINE, break_before: Some(true), break_after: Some(true) });
 //!
 //! // Build the builder into a Layout
 //! let mut layout: Layout<()> = builder.build(&TEXT);

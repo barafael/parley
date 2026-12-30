@@ -601,11 +601,8 @@ fn build_into_layout<B: Brush>(
         );
         lcx.inline_objects.push(InlineObject {
             text_byte_start: index,
-
-            // TODO: We may want to follow CSS atomic inline's break behavior more closely.
-            // See <https://www.w3.org/TR/css-text-4/#atomic-compat-wrap>.
-            break_before: Some(true),
-            break_after: Some(true),
+            break_before: inline_box.inline_box.break_before,
+            break_after: inline_box.inline_box.break_after,
         });
 
         // The box's parent is the span its U+FFFC character is in.

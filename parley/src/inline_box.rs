@@ -36,6 +36,19 @@ pub struct InlineBox {
     pub baseline: Option<f32>,
     /// Vertical alignment of the box within its line, relative to the enclosing style span.
     pub vertical_align: VerticalAlign,
+    /// Whether a line may break before the box.
+    ///
+    /// `Some(true)` always allows a break and `Some(false)` never does. With `None`, the break
+    /// follows [UAX #14 LB20][uax-14-lb20]: allowed, unless the text suppresses it, e.g. before a
+    /// full stop. Between two adjacent boxes, a `Some(false)` on either side wins.
+    ///
+    /// A [line break override](crate::RangedBuilder::set_line_break_override) takes precedence
+    /// over this.
+    ///
+    /// [uax-14-lb20]: https://unicode.org/reports/tr14/#LB20
+    pub break_before: Option<bool>,
+    /// Whether a line may break after the box. This works like [`Self::break_before`].
+    pub break_after: Option<bool>,
 }
 
 /// A box outside of the inline flow, which the caller positions during line breaking.
