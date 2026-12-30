@@ -16,6 +16,7 @@ use parley_engine::break_overrides::LineBreakOverrideFn;
 use parley_engine::{AnalysisDataSources, DictionaryProvider, InlineObject};
 
 use crate::inline_box::{FloatedBox, InlineBox, LayoutInlineBox};
+use crate::inline_padding::{InlinePadding, PaddedRange};
 use crate::resolve::StyleRun;
 use crate::util::resolve_range;
 
@@ -69,6 +70,22 @@ impl<'b, B: Brush> RangedBuilder<'b, B> {
                 .rcx
                 .resolve_property(self.fcx, &property.into(), self.options.scale);
         self.lcx.ranged_style_builder.push(resolved, range);
+    }
+
+    /// Adds room at the inline start and end of the text at the byte offsets `range`.
+    ///
+    /// Each call is a span of its own, even where ranges are adjacent or overlap. See
+    /// [`InlinePadding`].
+    ///
+    /// # Panics
+    ///
+    /// Building the layout panics if the range's start or end isn't a UTF-8 character boundary of
+    /// the text.
+    pub fn push_inline_padding(&mut self, range: impl RangeBounds<usize>, padding: InlinePadding) {
+        self.lcx.inline_paddings.push(PaddedRange {
+            range: resolve_range(range, usize::MAX),
+            padding,
+        });
     }
 
     /// Forces a shaping boundary at `byte_index`.
@@ -303,6 +320,22 @@ impl<'b, B: Brush> StyleRunBuilder<'b, B> {
         });
     }
 
+    /// Adds room at the inline start and end of the text at the byte offsets `range`.
+    ///
+    /// Each call is a span of its own, even where ranges are adjacent or overlap. See
+    /// [`InlinePadding`].
+    ///
+    /// # Panics
+    ///
+    /// Building the layout panics if the range's start or end isn't a UTF-8 character boundary of
+    /// the text.
+    pub fn push_inline_padding(&mut self, range: impl RangeBounds<usize>, padding: InlinePadding) {
+        self.lcx.inline_paddings.push(PaddedRange {
+            range: resolve_range(range, usize::MAX),
+            padding,
+        });
+    }
+
     /// Forces a shaping boundary at `byte_index`.
     ///
     /// Arabic joining forms will be maintained across the boundary (`اَلْفُصْ‍|‍حَىٰ`
@@ -439,6 +472,15 @@ impl<'b, B: Brush> TreeBuilder<'b, B> {
             }));
     }
 
+    /// Adds room at the inline start and end of the current span, around all its text, that of
+    /// its child spans and its inline boxes.
+    ///
+    /// Collapsed whitespace is in the span it starts in. A span without text gets no room.
+    /// See [`InlinePadding`].
+    pub fn set_inline_padding(&mut self, padding: InlinePadding) {
+        self.lcx.tree_style_builder.set_inline_padding(padding);
+    }
+
     pub fn pop_style_span(&mut self) {
         self.lcx.tree_style_builder.pop_style_span();
     }
@@ -540,10 +582,11 @@ impl<'b, B: Brush> TreeBuilder<'b, B> {
     #[inline]
     pub fn build_into(self, layout: &mut Layout<B>) -> String {
         // Apply TreeStyleBuilder styles to LayoutContext.
-        let text = self
-            .lcx
-            .tree_style_builder
-            .finish(&mut self.lcx.style_table, &mut self.lcx.style_runs);
+        let text = self.lcx.tree_style_builder.finish(
+            &mut self.lcx.style_table,
+            &mut self.lcx.style_runs,
+            &mut self.lcx.inline_paddings,
+        );
 
         // Call generic layout builder method
         build_into_layout(layout, &text, self.lcx, self.fcx, self.options);
@@ -621,6 +664,15 @@ fn build_into_layout<B: Brush>(
         &mut lcx.shaping_splits,
     );
 
+    // A span's padding sits at shaped run boundaries, see `EdgePadding`.
+    for padded in &mut lcx.inline_paddings {
+        padded.range.end = padded.range.end.min(text.len());
+        padded.range.start = padded.range.start.min(padded.range.end);
+    }
+    crate::inline_padding::collect_padding_edges(&lcx.inline_paddings, &mut lcx.padding_edges);
+    lcx.shaping_splits
+        .extend(lcx.padding_edges.iter().map(|edge| edge.index));
+
     // Sort as subsequent code assumes that they are in order.
     // Same TODO as for inline boxes.
     lcx.shaping_splits.sort_unstable();
@@ -672,6 +724,7 @@ fn build_into_layout<B: Brush>(
             fcx,
             &lcx.style_table,
             &lcx.shaping_splits,
+            &lcx.padding_edges,
             &lcx.analysis,
             &lcx.char_style_indices,
             &mut lcx.scx,

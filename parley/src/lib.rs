@@ -135,6 +135,7 @@ mod builder;
 mod context;
 mod font;
 mod inline_box;
+mod inline_padding;
 mod resolve;
 mod shape;
 mod text_spacing_trim;
@@ -160,6 +161,7 @@ pub use builder::{RangedBuilder, StyleRunBuilder, TreeBuilder};
 pub use context::LayoutContext;
 pub use font::FontContext;
 pub use inline_box::{FloatedBox, InlineBox};
+pub use inline_padding::InlinePadding;
 #[doc(inline)]
 pub use layout::Layout;
 pub use util::BoundingBox;

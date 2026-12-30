@@ -123,7 +123,7 @@ pub(crate) fn atom_hanging_advance<B: Brush>(
     }
 
     if all_hang {
-        hanging += spacing.gaps(atom).total();
+        hanging += spacing.total(atom);
     }
 
     (hanging, all_hang)

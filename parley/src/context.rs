@@ -18,6 +18,7 @@ use super::style::{Brush, TextStyle};
 
 use crate::builder::TreeBuilder;
 use crate::inline_box::{FloatedBox, LayoutInlineBox};
+use crate::inline_padding::{PaddedRange, PaddingEdge};
 
 /// Shared scratch space used when constructing text layouts.
 ///
@@ -29,6 +30,8 @@ pub struct LayoutContext<B: Brush = [u8; 4]> {
     pub(crate) inline_boxes: Vec<LayoutInlineBox>,
     pub(crate) floated_boxes: Vec<FloatedBox>,
     pub(crate) shaping_splits: Vec<usize>,
+    pub(crate) inline_paddings: Vec<PaddedRange>,
+    pub(crate) padding_edges: Vec<PaddingEdge>,
 
     // Reusable text analysis
     pub(crate) analyzer: Analyzer,
@@ -61,6 +64,8 @@ impl<B: Brush> LayoutContext<B> {
             inline_boxes: vec![],
             floated_boxes: vec![],
             shaping_splits: Vec::new(),
+            inline_paddings: Vec::new(),
+            padding_edges: Vec::new(),
             inline_objects: vec![],
             analyzer: Analyzer::new(),
             analysis: Analysis::new(),
@@ -217,6 +222,7 @@ impl<B: Brush> LayoutContext<B> {
         self.inline_boxes.clear();
         self.floated_boxes.clear();
         self.shaping_splits.clear();
+        self.inline_paddings.clear();
     }
 }
 

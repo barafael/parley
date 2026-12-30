@@ -40,10 +40,8 @@ pub(crate) struct Gaps {
     ///
     /// For vertical text, this is to the top.
     ///
-    /// Note: this field is wired up, but it's currently always zero as we follow Blink in assigning
-    /// word and letter spacing to be visually after (see also docs on [`Spacing`]). However, e.g.,
-    /// `text-justify: inter-character` would distribute spacing around graphemes, at which point
-    /// `before` becomes used.
+    /// We follow Blink in assigning word and letter spacing to be visually after (see also docs on
+    /// [`Spacing`]), so this only holds [`EdgePadding`].
     pub(crate) before: f32,
 
     /// For horizontal text, additional spacing visually to the right.
@@ -86,9 +84,65 @@ pub(crate) struct Spacing {
     ///
     /// [css-letter-spacing]: https://www.w3.org/TR/css-text-4/#letter-spacing-property
     pub(crate) letter: f32,
+    /// The [`InlinePadding`](crate::InlinePadding) of spans starting or ending in the run.
+    pub(crate) edges: EdgePadding,
+}
+
+/// The [`InlinePadding`](crate::InlinePadding) of the spans that start at a run's first character
+/// or end at its last one.
+///
+/// A span edge always is a run boundary, as the builder splits shaping at it.
+#[derive(Copy, Clone, Debug, PartialEq)]
+pub(crate) struct EdgePadding {
+    /// The room before the character at index `start_char`, in logical order.
+    pub(crate) start: f32,
+    /// The room after the character before index `end_char`, in logical order.
+    pub(crate) end: f32,
+    pub(crate) start_char: u32,
+    pub(crate) end_char: u32,
+}
+
+impl EdgePadding {
+    pub(crate) const NONE: Self = Self {
+        start: 0.,
+        end: 0.,
+        start_char: u32::MAX,
+        end_char: u32::MAX,
+    };
+
+    /// The room around the characters `chars`, in logical order.
+    #[inline(always)]
+    pub(crate) fn around(self, chars: Range<u32>) -> (f32, f32) {
+        (
+            if chars.start == self.start_char {
+                self.start
+            } else {
+                0.
+            },
+            if chars.end == self.end_char {
+                self.end
+            } else {
+                0.
+            },
+        )
+    }
+
+    /// The total room around the characters `chars`.
+    #[inline(always)]
+    pub(crate) fn total(self, chars: Range<u32>) -> f32 {
+        let (start, end) = self.around(chars);
+        start + end
+    }
 }
 
 impl Spacing {
+    /// No spacing.
+    pub(crate) const NONE: Self = Self {
+        word: 0.,
+        letter: 0.,
+        edges: EdgePadding::NONE,
+    };
+
     /// Create [`Spacing`] for a run shaped with `script`.
     ///
     /// Per [CSS Text 4 § 8.2.1][css-cursive-tracking], cursive scripts skip `letter-spacing`.
@@ -96,7 +150,12 @@ impl Spacing {
     ///
     /// [css-cursive-tracking]: https://www.w3.org/TR/css-text-4/#cursive-tracking
     #[inline(always)]
-    pub(crate) const fn new(word: f32, letter: f32, script: parlance::Script) -> Self {
+    pub(crate) const fn new(
+        word: f32,
+        letter: f32,
+        edges: EdgePadding,
+        script: parlance::Script,
+    ) -> Self {
         if script.is_cursive() {
             Self {
                 // In Blink word separators in cursive runs still receive letter spacing.
@@ -105,15 +164,20 @@ impl Spacing {
                 // the behaviour between runs of different scripts isn't clarified
                 word: word + letter,
                 letter: 0.,
+                edges,
             }
         } else {
-            Self { word, letter }
+            Self {
+                word,
+                letter,
+                edges,
+            }
         }
     }
 
     #[inline(always)]
     pub(crate) const fn is_zero(self) -> bool {
-        self.word == 0. && self.letter == 0.
+        self.word == 0. && self.letter == 0. && self.edges.start == 0. && self.edges.end == 0.
     }
 
     /// The gaps around an atom whose first character:
@@ -206,9 +270,9 @@ impl EffectiveSpacing {
         self.spacing.is_zero() && self.justification.amount_per_opportunity == 0.
     }
 
-    /// The gaps around `atom`.
+    /// The visual gaps around `atom`, in a run with the given direction.
     #[inline(always)]
-    pub(crate) fn gaps(self, atom: &Atom<'_>) -> Gaps {
+    pub(crate) fn gaps(self, atom: &Atom<'_>, is_rtl: bool) -> Gaps {
         let first_cluster = atom.shaped_clusters()[0];
         let whitespace = first_cluster.whitespace();
         let mut gaps = self
@@ -221,7 +285,18 @@ impl EffectiveSpacing {
             gaps.after += self.justification.amount_per_opportunity;
         }
 
+        let (start, end) = self.spacing.edges.around(atom.char_range());
+        let (left, right) = if is_rtl { (end, start) } else { (start, end) };
+        gaps.before += left;
+        gaps.after += right;
+
         gaps
+    }
+
+    /// The total gap around `atom`.
+    #[inline(always)]
+    pub(crate) fn total(self, atom: &Atom<'_>) -> f32 {
+        self.gaps(atom, false).total()
     }
 }
 
@@ -242,7 +317,7 @@ pub(crate) fn push_cluster_gaps(
     let entries = &mut cluster_gaps[start..];
     let base = slice.shaped_clusters_range().start;
     for atom in slice.atoms_start().skip(usize::from(split_off_by_l1)) {
-        let gaps = spacing.gaps(&atom);
+        let gaps = spacing.gaps(&atom, is_rtl);
         if gaps.before == 0. && gaps.after == 0. {
             continue;
         }

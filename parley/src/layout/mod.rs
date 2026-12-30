@@ -32,7 +32,7 @@ pub use line_break::{BreakLines, BreakerState, FloatedBoxData, LineBreakData, Yi
 pub use run::Run;
 
 pub(crate) use data::{LayoutData, LineData, LineItemData};
-pub(crate) use spacing::Spacing;
+pub(crate) use spacing::{EdgePadding, Spacing};
 
 // TODO - Deprecation not yet active to ease internal code migration.
 #[deprecated(since = "TBD", note = "Access from the `editing` module instead.")]

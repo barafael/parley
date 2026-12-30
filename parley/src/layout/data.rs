@@ -579,8 +579,9 @@ impl ContentWidthsMeasurer {
     /// "hangs entirely / hangs partially from the logical end" rule of
     /// [`atom_hanging_advance`](crate::layout::whitespace::atom_hanging_advance).
     ///
-    /// With `SPACED`, each atom's spacing gap is added along with its first cluster, as in the line
-    /// breaker. Without `SPACED`, `spacing` is ignored.
+    /// With `SPACED`, each atom's spacing gap is added along with its first cluster, and edge
+    /// padding along with the cluster at the edge, as in the line breaker. Without `SPACED`,
+    /// `spacing` is ignored.
     #[inline(always)]
     fn measure_text_run<B: Brush, const SPACED: bool>(
         &mut self,
@@ -622,10 +623,13 @@ impl ContentWidthsMeasurer {
             }
 
             let mut advance = cluster.advance;
-            if SPACED && is_atom_start {
-                advance += spacing
-                    .gaps(whitespace, cluster.is_default_ignorable())
-                    .total();
+            if SPACED {
+                advance += spacing.edges.total(cluster.chars_range());
+                if is_atom_start {
+                    advance += spacing
+                        .gaps(whitespace, cluster.is_default_ignorable())
+                        .total();
+                }
             }
             self.running_min_width += advance;
             self.running_max_width += advance;

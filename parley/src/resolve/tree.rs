@@ -3,7 +3,9 @@
 
 //! Hierarchical tree based style application.
 use alloc::{string::String, vec::Vec};
+use core::ops::Range;
 
+use crate::inline_padding::{InlinePadding, PaddedRange};
 use crate::style::{TextWrapMode, WhiteSpaceCollapse};
 
 use super::{Brush, ResolvedProperty, ResolvedStyle, StyleRun};
@@ -16,6 +18,8 @@ struct StyleTreeNode<B: Brush> {
     /// The style's id when it is used for whitespace that wrapping is allowed after, which differs
     /// from `style_id` only for spans that disable wrapping.
     wrappable_style_id: Option<u16>,
+    /// The span's padding, and the text committed to it or its descendants so far.
+    padding: Option<(InlinePadding, Option<Range<usize>>)>,
 }
 
 /// A collapsible whitespace sequence that has not been committed yet.
@@ -49,6 +53,8 @@ pub(crate) struct TreeStyleBuilder<B: Brush> {
     pending_whitespace: Option<PendingWhitespace>,
     /// Whether [`Self::push_shaping_split`] was called while whitespace was pending.
     pending_shaping_split: bool,
+    /// Whether any span has padding.
+    has_padding: bool,
 }
 
 impl<B: Brush> Default for TreeStyleBuilder<B> {
@@ -61,6 +67,7 @@ impl<B: Brush> Default for TreeStyleBuilder<B> {
             current_span: usize::MAX,
             pending_whitespace: None,
             pending_shaping_split: false,
+            has_padding: false,
         }
     }
 }
@@ -81,6 +88,7 @@ impl<B: Brush> TreeStyleBuilder<B> {
         self.text.clear();
         self.pending_whitespace = None;
         self.pending_shaping_split = false;
+        self.has_padding = false;
 
         // The root style is always materialised at index 0 so that it can act as the parent of
         // every other style (and as the strut for otherwise empty lines).
@@ -92,6 +100,7 @@ impl<B: Brush> TreeStyleBuilder<B> {
             style: root_style,
             style_id: Some(0),
             wrappable_style_id: None,
+            padding: None,
         });
         self.current_span = 0;
     }
@@ -196,7 +205,28 @@ impl<B: Brush> TreeStyleBuilder<B> {
             self.resolve_style_id(pending.span)
         };
         let space = self.tree[pending.span].style.collapsed_space;
-        self.commit_styled_text(style_index, space.as_str());
+        self.commit_styled_text(pending.span, style_index, space.as_str());
+    }
+
+    /// Extends the text of `span` and its ancestors that have padding with `committed`.
+    fn extend_padded_spans(&mut self, span: usize, committed: Range<usize>) {
+        let mut span = Some(span);
+        while let Some(index) = span {
+            let node = &mut self.tree[index];
+            if let Some((_, range)) = &mut node.padding {
+                let start = range.as_ref().map_or(committed.start, |range| range.start);
+                *range = Some(start..committed.end);
+            }
+            span = node.parent;
+        }
+    }
+
+    /// Sets the padding of the current span.
+    pub(crate) fn set_inline_padding(&mut self, padding: InlinePadding) {
+        let node = &mut self.tree[self.current_span];
+        let range = node.padding.take().and_then(|(_, range)| range);
+        node.padding = Some((padding, range));
+        self.has_padding = true;
     }
 
     /// The style table index of the span that text is currently being pushed into.
@@ -211,13 +241,17 @@ impl<B: Brush> TreeStyleBuilder<B> {
             self.pending_shaping_split = false;
         }
         let style_index = self.resolve_style_id(span);
-        self.commit_styled_text(style_index, text);
+        self.commit_styled_text(span, style_index, text);
     }
 
-    /// Appends already white space processed `text` to the buffer with the given style.
-    fn commit_styled_text(&mut self, style_index: u16, text: &str) {
+    /// Appends already white space processed `text` to the buffer with the given style, attributed
+    /// to `span`.
+    fn commit_styled_text(&mut self, span: usize, style_index: u16, text: &str) {
         let start = self.text.len();
         self.text.push_str(text);
+        if self.has_padding {
+            self.extend_padded_spans(span, start..self.text.len());
+        }
         match self.style_runs.last_mut() {
             Some(run) if run.style_index == style_index && run.range.end == start => {
                 run.range.end = self.text.len();
@@ -288,6 +322,7 @@ impl<B: Brush> TreeStyleBuilder<B> {
             style,
             style_id: None,
             wrappable_style_id: None,
+            padding: None,
         });
         self.current_span = self.tree.len() - 1;
     }
@@ -311,11 +346,13 @@ impl<B: Brush> TreeStyleBuilder<B> {
             .expect("Popped root style");
     }
 
-    /// Computes style table + style runs and returns the final text buffer.
+    /// Computes style table, style runs and the padding of spans, and returns the final text
+    /// buffer.
     pub(crate) fn finish(
         &mut self,
         style_table: &mut Vec<ResolvedStyle<B>>,
         style_runs: &mut Vec<StyleRun>,
+        inline_paddings: &mut Vec<PaddedRange>,
     ) -> String {
         self.pending_whitespace = None;
         self.pending_shaping_split = false;
@@ -327,6 +364,14 @@ impl<B: Brush> TreeStyleBuilder<B> {
         style_runs.clear();
         style_table.extend_from_slice(&self.style_table);
         style_runs.extend_from_slice(&self.style_runs);
+        inline_paddings.clear();
+        inline_paddings.extend(self.tree.iter().filter_map(|node| {
+            let (padding, range) = node.padding.as_ref()?;
+            Some(PaddedRange {
+                range: range.clone()?,
+                padding: *padding,
+            })
+        }));
 
         if style_runs.is_empty() {
             // If there's no text, the layout still needs the root style, e.g., to size a cursor.
@@ -385,7 +430,7 @@ mod tests {
                 builder.push_style_modification_span([ResolvedProperty::FontSize(20.)].into_iter());
                 builder.push_text(&input[split..], &mut shaping_splits);
                 builder.pop_style_span();
-                let text = builder.finish(&mut Vec::new(), &mut Vec::new());
+                let text = builder.finish(&mut Vec::new(), &mut Vec::new(), &mut Vec::new());
                 assert_eq!(text, expected, "{input:?} split at {split}");
             }
         }
@@ -418,7 +463,7 @@ mod tests {
 
         let mut styles = Vec::new();
         let mut runs = Vec::new();
-        let text = builder.finish(&mut styles, &mut runs);
+        let text = builder.finish(&mut styles, &mut runs, &mut Vec::new());
         assert_eq!(text, "a b\nc");
         let space = runs.iter().find(|run| run.range.contains(&1)).unwrap();
         let style = &styles[space.style_index as usize];
@@ -439,7 +484,7 @@ mod tests {
 
         let mut style_table = Vec::new();
         let mut style_runs = Vec::new();
-        let text = builder.finish(&mut style_table, &mut style_runs);
+        let text = builder.finish(&mut style_table, &mut style_runs, &mut Vec::new());
 
         assert_eq!(text, "\u{00a0}text\u{00a0}");
     }
@@ -459,7 +504,7 @@ mod tests {
 
         let mut style_table = Vec::new();
         let mut style_runs = Vec::new();
-        let text = builder.finish(&mut style_table, &mut style_runs);
+        let text = builder.finish(&mut style_table, &mut style_runs, &mut Vec::new());
 
         assert_eq!(text, "A B");
         assert_eq!(style_runs.len(), 2);
@@ -490,7 +535,7 @@ mod tests {
 
         let mut style_table = Vec::new();
         let mut style_runs = Vec::new();
-        let text = builder.finish(&mut style_table, &mut style_runs);
+        let text = builder.finish(&mut style_table, &mut style_runs, &mut Vec::new());
 
         assert_eq!(text, "A   B   C");
     }
@@ -516,7 +561,7 @@ mod tests {
 
         let mut style_table = Vec::new();
         let mut style_runs = Vec::new();
-        let text = builder.finish(&mut style_table, &mut style_runs);
+        let text = builder.finish(&mut style_table, &mut style_runs, &mut Vec::new());
 
         assert_eq!(text, "A\nB");
     }
@@ -534,7 +579,7 @@ mod tests {
 
         let mut style_table = Vec::new();
         let mut style_runs = Vec::new();
-        let text = builder.finish(&mut style_table, &mut style_runs);
+        let text = builder.finish(&mut style_table, &mut style_runs, &mut Vec::new());
 
         assert_eq!(text, "ABC");
         assert_eq!(style_table.len(), 2);
@@ -564,7 +609,7 @@ mod tests {
 
         let mut style_table = Vec::new();
         let mut style_runs = Vec::new();
-        let text = builder.finish(&mut style_table, &mut style_runs);
+        let text = builder.finish(&mut style_table, &mut style_runs, &mut Vec::new());
 
         assert_eq!(text, "ABCDE");
         assert_eq!(style_table.len(), 3);
@@ -589,7 +634,7 @@ mod tests {
 
         let mut style_table = Vec::new();
         let mut style_runs = Vec::new();
-        let text = builder.finish(&mut style_table, &mut style_runs);
+        let text = builder.finish(&mut style_table, &mut style_runs, &mut Vec::new());
 
         assert_eq!(text, "B");
         assert_eq!(style_table.len(), 3);
@@ -609,7 +654,7 @@ mod tests {
 
         let mut style_table = Vec::new();
         let mut style_runs = Vec::new();
-        builder.finish(&mut style_table, &mut style_runs);
+        builder.finish(&mut style_table, &mut style_runs, &mut Vec::new());
 
         assert_eq!(style_table.len(), 1);
         assert_eq!(style_runs.len(), 1);
@@ -634,7 +679,7 @@ mod tests {
 
         let mut style_table = Vec::new();
         let mut style_runs = Vec::new();
-        let text = builder.finish(&mut style_table, &mut style_runs);
+        let text = builder.finish(&mut style_table, &mut style_runs, &mut Vec::new());
 
         assert_eq!(text, "RABCD");
         assert_eq!(style_table.len(), 3);
@@ -669,7 +714,7 @@ mod tests {
             builder.push_text(inside, &mut shaping_splits);
             builder.pop_style_span();
             builder.push_text(after, &mut shaping_splits);
-            let text = builder.finish(&mut Vec::new(), &mut Vec::new());
+            let text = builder.finish(&mut Vec::new(), &mut Vec::new(), &mut Vec::new());
             assert_eq!(text, expected, "{before:?} {inside:?} {after:?}");
         }
     }

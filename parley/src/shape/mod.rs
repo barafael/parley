@@ -13,6 +13,8 @@ use super::resolve::{ResolveContext, ResolvedStyle, StyleRun};
 use super::style::{Brush, FontFeature};
 use crate::FloatedBox;
 use crate::context::FontRequests;
+use crate::inline_padding::{PaddingEdge, padding_between};
+use crate::layout::EdgePadding;
 use crate::text_spacing_trim::push_trim_features;
 use crate::{FontContext, FontData, Spacing};
 
@@ -82,6 +84,7 @@ pub(crate) fn shape_text<'a, B: Brush>(
     fcx: &'a mut FontContext,
     styles: &'a [ResolvedStyle<B>],
     shaping_splits: &[usize],
+    padding_edges: &[PaddingEdge],
     analysis: &Analysis,
     char_style_indices: &[u16],
     scx: &mut Shaper,
@@ -124,6 +127,19 @@ pub(crate) fn shape_text<'a, B: Brush>(
         let shaped_run = &layout.data.shaped_text.runs()[shaped_run_idx];
         let run_style_index = char_style_indices[shaped_run.range.char_range.start];
         let run_style = &styles[usize::from(run_style_index)];
+        let edges = if padding_edges.is_empty() {
+            EdgePadding::NONE
+        } else {
+            let bytes = &shaped_run.range.byte_range;
+            let (start, end) = padding_between(padding_edges, bytes.start, bytes.end);
+            let chars = &shaped_run.range.char_range;
+            EdgePadding {
+                start: start * scale,
+                end: end * scale,
+                start_char: chars.start as u32,
+                end_char: chars.end as u32,
+            }
+        };
 
         layout.data.process_shaped_run(
             shaped_run_idx,
@@ -131,6 +147,7 @@ pub(crate) fn shape_text<'a, B: Brush>(
             Spacing::new(
                 run_style.word_spacing,
                 run_style.letter_spacing,
+                edges,
                 shaped_run.script,
             ),
             char_style_indices,

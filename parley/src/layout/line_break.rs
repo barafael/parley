@@ -1347,6 +1347,9 @@ impl<'a, B: Brush> BreakLines<'a, B> {
             for (cluster_idx, cluster) in (first..).zip(clusters) {
                 is_atom_start |= cluster.is_grapheme_start();
                 let mut advance = cluster.advance;
+                if is_spaced {
+                    advance += run_spacing.edges.total(cluster.chars_range());
+                }
                 // Whether this cluster starts an atom that is a justification opportunity.
                 let mut is_separator = false;
 
@@ -1599,7 +1602,7 @@ impl<'a, B: Brush> BreakLines<'a, B> {
                 let whitespace = cluster.whitespace();
                 let is_atom_start = cluster_idx == first || cluster.is_grapheme_start();
                 // For measuring purposes, the atom's spacing is added at its first cluster.
-                let mut advance = cluster.advance;
+                let mut advance = cluster.advance + spacing.edges.total(chars.clone());
                 if is_atom_start {
                     advance += spacing
                         .gaps(whitespace, cluster.is_default_ignorable())
@@ -2282,13 +2285,7 @@ fn hanging_whitespace<B: Brush>(
                 &atom,
                 &layout.data.styles,
                 if continues_grapheme {
-                    EffectiveSpacing::new(
-                        Spacing {
-                            word: 0.,
-                            letter: 0.,
-                        },
-                        Justification::NONE,
-                    )
+                    EffectiveSpacing::new(Spacing::NONE, Justification::NONE)
                 } else {
                     effective_spacing
                 },
